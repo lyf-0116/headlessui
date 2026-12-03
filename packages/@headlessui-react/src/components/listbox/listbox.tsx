@@ -19,7 +19,7 @@ import React, {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { useActivePress } from '../../hooks/use-active-press'
-import { useByComparator, type ByComparator } from '../../hooks/use-by-comparator'
+import { getByIdentity, useByComparator, type ByComparator } from '../../hooks/use-by-comparator'
 import { useControllable } from '../../hooks/use-controllable'
 import { useDefaultValue } from '../../hooks/use-default-value'
 import { useDisposables } from '../../hooks/use-disposables'
@@ -207,7 +207,20 @@ function ListboxFn<
           return compare(value as TActualType, compareValue)
         },
       }),
-    [value]
+    [value, compare]
+  )
+
+  // Form fields for arrays of objects are addressed by the stable identity of
+  // each item (the same key used by the `by` comparator) instead of its
+  // positional index, so removing an earlier selection doesn't shift the
+  // field names of the remaining items. Primitive arrays keep their index
+  // based keys (e.g. `assignee[0]`).
+  let resolveFormArrayKey = useCallback(
+    (item: unknown) => {
+      let identity = getByIdentity(by, item as TActualType)
+      return identity === undefined || identity === null ? undefined : String(identity)
+    },
+    [by]
   )
 
   let data = useSlot<_Data>({
@@ -289,6 +302,7 @@ function ListboxFn<
                   data={{ [name]: value }}
                   form={form}
                   onReset={reset}
+                  resolveArrayKey={resolveFormArrayKey}
                 />
               )}
               {render({

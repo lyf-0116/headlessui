@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useDisposables } from '../hooks/use-disposables'
-import { objectToFormEntries } from '../utils/form'
+import { objectToFormEntries, type FormArrayKeyResolver } from '../utils/form'
 import { compact } from '../utils/render'
 import { Hidden, HiddenFeatures } from './hidden'
 
@@ -34,12 +34,14 @@ export function FormFields({
   disabled,
   onReset,
   overrides,
+  resolveArrayKey,
 }: {
   data: Record<string, any>
   overrides?: Record<string, any>
   form?: string
   disabled?: boolean
   onReset?: (e: Event) => void
+  resolveArrayKey?: FormArrayKeyResolver
 }) {
   let [form, setForm] = useState<HTMLFormElement | null>(null)
 
@@ -54,7 +56,7 @@ export function FormFields({
   return (
     <HoistFormFields>
       <FormResolver setForm={setForm} formId={formId} />
-      {objectToFormEntries(data).map(([name, value]) => {
+      {objectToFormEntries(data, null, [], resolveArrayKey).map(([name, value]) => {
         return (
           <Hidden
             features={HiddenFeatures.Hidden}

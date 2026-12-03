@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 
 export type ByComparator<T> =
   | (NonNullable<T> extends never ? string : keyof NonNullable<T> & string)
@@ -19,16 +19,38 @@ function defaultBy<T>(a: T, z: T) {
   return a === z
 }
 
-export function useByComparator<T>(by: ByComparator<T> = defaultBy) {
-  return useCallback(
-    (a: T, z: T) => {
-      if (typeof by === 'string') {
-        let property = by as keyof T
-        return a?.[property] === z?.[property]
-      }
+export function getByIdentity<T>(by: ByComparator<T> | undefined, value: T): unknown {
+  if (typeof by === 'string') {
+    let property = by as keyof T
+    return value?.[property]
+  }
 
-      return by(a, z)
-    },
-    [by]
-  )
+  // The default comparator (`defaultBy`) compares objects by their `id` when
+  // both values expose one, so use the same identity for form field keys.
+  if (by === undefined && value !== null && typeof value === 'object' && 'id' in value) {
+    return (value as { id: unknown }).id
+  }
+
+  // A function comparator can't be turned into a stable key, so callers fall
+  // back to positional indices.
+  return undefined
+}
+
+export function useByComparator<T>(by: ByComparator<T> = defaultBy) {
+  // Keep the latest comparator in a ref while returning a stable callback.
+  // Otherwise an inline `by` function would produce a new comparator on every
+  // render, which would recreate every memoized selection callback downstream.
+  let byRef = useRef(by)
+  byRef.current = by
+
+  return useCallback((a: T, z: T) => {
+    let currentBy = byRef.current
+
+    if (typeof currentBy === 'string') {
+      let property = currentBy as keyof T
+      return a?.[property] === z?.[property]
+    }
+
+    return currentBy(a, z)
+  }, [])
 }

@@ -21,7 +21,7 @@ import React, {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { useActivePress } from '../../hooks/use-active-press'
-import { useByComparator, type ByComparator } from '../../hooks/use-by-comparator'
+import { getByIdentity, useByComparator, type ByComparator } from '../../hooks/use-by-comparator'
 import { useControllable } from '../../hooks/use-controllable'
 import { useDefaultValue } from '../../hooks/use-default-value'
 import { useDisposables } from '../../hooks/use-disposables'
@@ -345,7 +345,18 @@ function ComboboxFn<TValue, TTag extends ElementType = typeof DEFAULT_COMBOBOX_T
         [ValueMode.Single]: () => compare(value as TValue, other),
       })
     },
-    [value]
+    [value, compare]
+  )
+
+  // Address object array entries by their stable `by` identity in the hidden
+  // form fields, so removing an earlier item never shifts the keys of the
+  // remaining items. Primitive values keep positional `assignee[0]` keys.
+  let resolveFormArrayKey = useCallback(
+    (item: unknown) => {
+      let identity = getByIdentity(by, item as TActualValue)
+      return identity === undefined || identity === null ? undefined : String(identity)
+    },
+    [by]
   )
 
   let virtualSlice = useSlice(machine, (state) => state.virtual)
@@ -466,6 +477,7 @@ function ComboboxFn<TValue, TTag extends ElementType = typeof DEFAULT_COMBOBOX_T
                   data={value != null ? { [name]: value } : {}}
                   form={form}
                   onReset={reset}
+                  resolveArrayKey={resolveFormArrayKey}
                 />
               )}
               {render({

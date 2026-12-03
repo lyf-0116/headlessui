@@ -2,13 +2,16 @@ import { isValidElement } from 'react'
 
 type Entries = [string, string][]
 
+export type FormArrayKeyResolver = (value: any, index: number) => string | number | null | undefined
+
 export function objectToFormEntries(
   source: Record<string, any> = {},
   parentKey: string | null = null,
-  entries: Entries = []
+  entries: Entries = [],
+  resolveArrayKey?: FormArrayKeyResolver
 ): Entries {
   for (let [key, value] of Object.entries(source)) {
-    append(entries, composeKey(parentKey, key), value)
+    append(entries, composeKey(parentKey, key), value, resolveArrayKey)
   }
 
   return entries
@@ -18,10 +21,20 @@ function composeKey(parent: string | null, key: string): string {
   return parent ? parent + '[' + key + ']' : key
 }
 
-function append(entries: Entries, key: string, value: any): void {
+function append(
+  entries: Entries,
+  key: string,
+  value: any,
+  resolveArrayKey?: FormArrayKeyResolver
+): void {
   if (Array.isArray(value)) {
     for (let [subkey, subvalue] of value.entries()) {
-      append(entries, composeKey(key, subkey.toString()), subvalue)
+      let arrayKey = subkey.toString()
+      let resolvedKey = resolveArrayKey?.(subvalue, subkey)
+      if (resolvedKey !== undefined && resolvedKey !== null) {
+        arrayKey = resolvedKey.toString()
+      }
+      append(entries, composeKey(key, arrayKey), subvalue, resolveArrayKey)
     }
   } else if (value instanceof Date) {
     entries.push([key, value.toISOString()])
@@ -34,7 +47,7 @@ function append(entries: Entries, key: string, value: any): void {
   } else if (value === null || value === undefined) {
     entries.push([key, ''])
   } else if (isPlainObject(value) && !isValidElement(value)) {
-    objectToFormEntries(value, key, entries)
+    objectToFormEntries(value, key, entries, resolveArrayKey)
   }
 }
 
